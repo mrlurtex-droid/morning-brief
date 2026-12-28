@@ -158,7 +158,10 @@ def quotes():
 
 S = []
 cols = lambda n: "grid4 n3" if n % 4 and (n % 3 == 0 or n == 3) else "grid4"
-if topic: S.append(sec("topic", "По теме: " + nb(esc(re.split("[:—]", lead["h"])[0].strip())), '<div class="%s">%s</div>' % (cols(len(topic)), "".join(card(x, pic=bool(x["img"]) and ar(x["img"][0]) > .9) for x in sorted(topic, key=lambda x: not x["img"])))))
+if topic:
+    wide = [x for x in topic if x["img"] and ar(x["img"][0]) > .9][:1]; rest = [x for x in topic if x not in wide]
+    S.append(sec("topic", "По теме: " + nb(esc(re.split("[:—]", lead["h"])[0].strip())), '<div class="tp%s">%s<div class="kbl">%s</div></div>' % (
+        "" if wide else " all", "".join(card(x) for x in wide), "".join(card(x, pic=False) for x in rest))))
 if vids: S.append(sec("video", "Видео", '<div class="reel">%s</div>' % "".join('<div style="--g:%.4f">%s</div>' % (491 / x["video"][0]["h"], card(x)) for x in vids), "dark", "%d" % sum(len(x["video"]) for x in vids)))
 if pics: S.append(sec("photo", "Фото дня", rows(pics)))
 q = quotes()
