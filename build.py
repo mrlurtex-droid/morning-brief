@@ -9,6 +9,7 @@ rd = lambda p: open(os.path.join(HERE, p), encoding="utf-8").read()
 esc = lambda s: html.escape(s, quote=True)
 NAMES = {"ru2ch": "Ньюсач", "dvachannel": "Двач", "alexandrshtefanov": "Штефанов", "KB_Announcments": "Карельский бальзам"}
 
+have = lambda n: os.path.isfile(os.path.join(imgdir, n))
 def text(s): return html.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ").strip()
 def nb(s):  # неразрывные пробелы после коротких слов и в числах
     s = re.sub(r"(?<![\w-])([А-Яа-яA-Za-z]{1,2}) (?=\S)", lambda m: m.group(1) + "\xa0", s)
@@ -48,6 +49,9 @@ for it in items:
     used_sets.add(s)
     it["ch"] = it["url"].split("/")[3]; it["src"] = NAMES.get(it["ch"], it["ch"])
     it["video"] = E.get("video", {}).get(i, [])
+    if it["vid"] and not it["video"] and it["img"] and have(it["img"][0]):   # размеры не сняты: берём их с кадра
+        w0, h0 = Image.open(os.path.join(imgdir, it["img"][0])).size
+        it["video"] = [{"p": it["url"][13:], "top": 44, "h": min(655, round(491 * h0 / w0)), "d": ""}]
     m = re.match(r"(?:(\d+) ([а-я]+),? )?(\d+):(\d+)", it["t"])
     d, mo, hh, mm = m.groups() if m else (None, None, "0", "0")
     order = {"ноя": 11, "дек": 12, "янв": 13, "фев": 14}
@@ -65,7 +69,6 @@ def use(n):
         shutil.copy(os.path.join(imgdir, n), O)
     return size[n]
 ar = lambda n: use(n)[0] / use(n)[1]
-have = lambda n: os.path.isfile(os.path.join(imgdir, n))
 for it in items: it["img"] = [n for n in it["img"] if have(n)]
 
 def img(n, alt, eager=False):
@@ -84,7 +87,7 @@ def video(it):
         return '<div class="vid yt" role="button" tabindex="0" aria-label="Смотреть видео" data-yt="%s" style="--a:1.7778"><img src="https://i.ytimg.com/vi/%s/hqdefault.jpg" alt="%s" loading="lazy" style="object-fit:cover"></div>' % (vs[0]["yt"], vs[0]["yt"], esc(it["h"]))
     for k, v in enumerate(vs):
         n = "v_" + v["p"].replace("/", "_") + ".jpg"
-        ps = img(n, it["h"]) if have(n) else ""
+        ps = img(n, it["h"]) if have(n) else img(it["img"][k], it["h"]) if k < len(it["img"]) else ""
         out.append('<div class="vid" data-p="%s" data-top="%d" data-h="%d" style="--a:%.4f"%s>%s</div>' % (v["p"], v["top"], v["h"], 491 / v["h"], " hidden" if k else "", ps))
     tabs = "" if len(vs) < 2 else '<div class="tabs">%s</div>' % "".join('<button%s>Видео %d<small>%s</small></button>' % (' class="on"' if not k else "", k + 1, v["d"]) for k, v in enumerate(vs))
     return "".join(out) + tabs
