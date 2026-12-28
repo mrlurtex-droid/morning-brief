@@ -918,7 +918,7 @@ addEventListener('click',e=>{
 addEventListener('message',e=>{
   if(e.origin!=='https://t.me')return;
   const f=open.find(f=>f.contentWindow===e.source);if(!f)return;
-  try{const d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(d.event==='resize'&&d.height>50)f.style.height=Math.min(+d.height,4000)+'px'}catch(_){}
+  try{const d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(d.event==='resize'&&d.height>50)f.style.height=Math.min(+d.height,Math.round(f.offsetWidth*1.4)+110)+'px'}catch(_){}
 });
 }</script>
 </body>
