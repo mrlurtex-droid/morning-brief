@@ -233,7 +233,7 @@ if sht:
 if left:
     li = "".join('<li data-s="%s" id="%s"><time>%s</time><div><h3>%s</h3>%s%s</div></li>' % (x["ch"], aid(x), x["when"], nb(esc(x["h"])), "".join("<p>%s</p>" % nb(esc(p)) for p in x["b"]), meta(x)) for x in left)
     S.append(sec("feed", "Лента", '<ol class="feed">%s</ol>' % li))
-if games:
+if games or E.get("poe"):
     def poe(g):
         pic = lambda x: '<a class="pw" href="%s" target="_blank" rel="noopener">%s</a>' % (x["u"], img(x["img"], x["h"])) if x["img"] and have(x["img"]) else ""
         return '<div class="pc"><h4>%s<small>%s</small></h4>%s</div>' % (g["name"], g["tag"], "".join('<article class="pn">%s<time>%s</time><h3><a href="%s" target="_blank" rel="noopener">%s</a></h3><p>%s</p></article>' % (pic(x), x["d"], x["u"], nb(esc(x["h"])), nb(esc(x["b"]))) for x in g["items"]))
