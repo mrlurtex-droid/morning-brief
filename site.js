@@ -47,7 +47,10 @@ const load = v => {
   const cr = document.createElement('div'), f = document.createElement('iframe'); cr.className = 'crop';
   f.title = 'Видео'; f.allow = 'autoplay; fullscreen'; f.scrolling = 'no'; f.src = 'https://t.me/' + v.dataset.p + '?embed=1&single=1&userpic=0';
   f.onload = () => setTimeout(() => v.classList.add('ok'), 350);
-  cr.append(f); v.append(cr); fit(v);
+  // прозрачный слой ловит перетаскивание; вокруг кнопки play в нём окно, чтобы видео запускалось с одного клика
+  const g = document.createElement('div'); g.className = 'grab';
+  g.onclick = () => { g.remove(); v.classList.add('hint'); setTimeout(() => v.classList.remove('hint'), 1200) };
+  cr.append(f, g); v.append(cr); fit(v);
 };
 const vo = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { load(e.target); vo.unobserve(e.target) } }), { rootMargin: '500px' });
 const ro = new ResizeObserver(es => es.forEach(e => fit(e.target)));
@@ -62,4 +65,27 @@ $$('.tabs').forEach(t => { const vs = $$('.vid', t.parentNode); $$('button', t).
   vs.forEach((v, k) => { v.hidden = k !== i; if (k !== i && v.querySelector('.crop')) { v.querySelector('.crop').remove(); v.classList.remove('ok') } });
   $$('button', t).forEach(x => x.classList.toggle('on', x === b)); load(vs[i]);
 }) });
+// лента видео: листается мышкой, пальцем листается сама
+$$('.reel').forEach(r => {
+  let x0 = 0, s0 = 0, on = false, moved = false, lastX = 0, lastT = 0, speed = 0;
+  r.addEventListener('dragstart', e => e.preventDefault());
+  r.addEventListener('pointerdown', e => { moved = false; if (e.pointerType !== 'mouse' || e.button) return; on = true; x0 = lastX = e.clientX; s0 = r.scrollLeft; lastT = e.timeStamp; speed = 0 });
+  r.addEventListener('pointermove', e => {
+    if (!on) return;
+    if (!e.buttons) return end();
+    if (!moved && Math.abs(e.clientX - x0) < 6) return;
+    if (!moved) { moved = true; r.setPointerCapture(e.pointerId); r.classList.add('drag') }
+    speed = .7 * speed + .3 * (lastX - e.clientX) / Math.max(1, e.timeStamp - lastT); lastX = e.clientX; lastT = e.timeStamp;
+    r.scrollLeft = s0 + x0 - e.clientX;
+  });
+  const end = () => {
+    if (!on) return; on = false; if (!moved) return;
+    const pad = r.children[0].offsetLeft, want = r.scrollLeft + speed * 260, max = r.scrollWidth - r.clientWidth;
+    const to = [...r.children].map(c => Math.min(max, c.offsetLeft - pad)).reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a);
+    r.scrollTo({ left: to, behavior: calm ? 'auto' : 'smooth' });
+    setTimeout(() => r.classList.remove('drag'), 600);
+  };
+  r.addEventListener('pointerup', end); r.addEventListener('pointercancel', end);
+  r.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false } }, true);
+});
 }
