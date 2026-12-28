@@ -7,7 +7,7 @@ src, imgdir = sys.argv[1], sys.argv[2]
 page = open(src, encoding="utf-8").read()
 rd = lambda p: open(os.path.join(HERE, p), encoding="utf-8").read()
 esc = lambda s: html.escape(s, quote=True)
-NAMES = {"ru2ch": "Ньюсач", "dvachannel": "Двач", "alexandrshtefanov": "Штефанов", "KB_Announcments": "Карельский бальзам"}
+NAMES = {"ru2ch": "Ньюсач", "dvachannel": "Двач", "alexandrshtefanov": "Штефанов", "KB_Announcments": "Карельский бальзам", "ru2chvg": "VG/Двач", "uniannet": "УНИАН"}
 
 have = lambda n: os.path.isfile(os.path.join(imgdir, n))
 def text(s): return html.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ").strip()
@@ -60,6 +60,9 @@ for it in items:
     it["clock"] = "%d:%s" % (int(hh), mm)
     it["when"] = it["clock"] if not d else ("вчера, " + it["clock"] if int(d) == today - 1 else "%s %s" % (d, mo))
     out.append(it)
+games = []
+for x in E.get("vg", []):
+    games.append(dict(x, url="https://t.me/" + x["id"], ch="ru2chvg", src="VG/Двач", video=x.get("video", []), when=x["t"], top=False, vid=False))
 items = sorted(out, key=lambda x: x["key"], reverse=True)
 
 O = os.path.join(HERE, "img"); shutil.rmtree(O, ignore_errors=True); os.makedirs(O); size = {}
@@ -69,7 +72,7 @@ def use(n):
         shutil.copy(os.path.join(imgdir, n), O)
     return size[n]
 ar = lambda n: use(n)[0] / use(n)[1]
-for it in items: it["img"] = [n for n in it["img"] if have(n)]
+for it in items + games: it["img"] = [n for n in it["img"] if have(n)]
 
 def img(n, alt, eager=False):
     w, h = use(n)
@@ -89,7 +92,7 @@ def video(it):
         n = "v_" + v["p"].replace("/", "_") + ".jpg"
         ps = img(n, it["h"]) if have(n) else img(it["img"][k], it["h"]) if k < len(it["img"]) else ""
         out.append('<div class="vid" data-p="%s" data-top="%d" data-h="%d" style="--a:%.4f"%s>%s</div>' % (v["p"], v["top"], v["h"], 491 / v["h"], " hidden" if k else "", ps))
-    tabs = "" if len(vs) < 2 else '<div class="tabs">%s</div>' % "".join('<button%s>Видео %d<small>%s</small></button>' % (' class="on"' if not k else "", k + 1, v["d"]) for k, v in enumerate(vs))
+    tabs = "" if len(vs) < 2 else '<div class="tabs">%s</div>' % "".join('<button%s>%s%d<small>%s</small></button>' % (' class="on"' if not k else "", "Видео " if len(vs) < 3 else "", k + 1, v["d"]) for k, v in enumerate(vs))
     return "".join(out) + tabs
 def meta(it, src=True):
     r = "".join("<span>%s</span>" % esc(x) for x in it["r"][:2])
@@ -131,7 +134,7 @@ front = '<div class="w front"><div class="side">%s</div><article class="lead" id
     "".join(card(x) for x in side), aid(lead), nb(esc(lead["h"])), (video(lead) if lead["video"] else figure(lead, True, 1.2, 1.8)) if lead["img"] else "",
     "".join("<p%s>%s</p>" % (' class="deck"' if not k else "", nb(esc(p))) for k, p in enumerate(lead["b"])), meta(lead), brief)
 
-def shape(x): return 1.7778 if isyt(x) else max(.8, min(1.9, ar(x["img"][0])))
+def shape(x): return 1.7778 if isyt(x) else 491 / x["video"][0]["h"] if x["video"] else max(.8, min(1.9, ar(x["img"][0])))
 def rows(xs, src=True):  # ряды одинаковой высоты: каждое фото целиком
     A = [shape(x) for x in xs]; n = len(xs); best = [0] + [1e9] * n; cut = [0] * (n + 1)
     for j in range(1, n + 1):
@@ -191,11 +194,24 @@ if sht:
 if left:
     li = "".join('<li data-s="%s" id="%s"><time>%s</time><div><h3>%s</h3>%s%s</div></li>' % (x["ch"], aid(x), x["when"], nb(esc(x["h"])), "".join("<p>%s</p>" % nb(esc(p)) for p in x["b"]), meta(x)) for x in left)
     S.append(sec("feed", "Лента", '<ol class="feed">%s</ol>' % li))
-nav = [("top", "Главное")] + [(i, n) for i, n in (("money", "Экономика"), ("video", "Видео"), ("photo", "Фото"), ("kb", "Карельский бальзам"), ("column", "Штефанов"), ("feed", "Лента")) if any('id="%s"' % i in s for s in S)]
+if games:
+    def poe(g):
+        pic = lambda x: '<a class="pw" href="%s" target="_blank" rel="noopener">%s</a>' % (x["u"], img(x["img"], x["h"])) if x["img"] and have(x["img"]) else ""
+        return '<div class="pc"><h4>%s<small>%s</small></h4>%s</div>' % (g["name"], g["tag"], "".join('<article class="pn">%s<time>%s</time><h3><a href="%s" target="_blank" rel="noopener">%s</a></h3><p>%s</p></article>' % (pic(x), x["d"], x["u"], nb(esc(x["h"])), nb(esc(x["b"]))) for x in g["items"]))
+    pm = [x for x in games if x["video"] or x["img"]]; pt = [x for x in games if x not in pm]
+    S.append(sec("games", "Игры", ('<div class="poe">%s</div>' % "".join(poe(g) for g in E["poe"]) if E.get("poe") else "") + '<h3 class="sub">VG/Двач<small>канал в Telegram</small></h3>' + rows(pm, False) + '<div class="kbl">%s</div>' % "".join(card(x, src=False) for x in pt), "", "Path of Exile и всё остальное"))
+if E.get("trash"):
+    T = E["trash"]; tu = lambda i: "https://t.me/" + i
+    def un(x):
+        v = '<div class="vid yt" role="button" tabindex="0" aria-label="Смотреть: %s" data-yt="%s" style="--a:1.7778"><img src="https://i.ytimg.com/vi/%s/hq720.jpg" alt="%s" loading="lazy" style="object-fit:cover"></div>' % (esc(x["yh"]), x["yt"], x["yt"], esc(x["yh"]))
+        return '<div><article class="c">%s<h3><a href="%s" target="_blank" rel="noopener">%s</a></h3>%s<p class="meta"><time>%s</time><span class="rx">%s</span></p><p class="yv">Видео: %s</p></article></div>' % (v, tu(x["id"]), nb(esc(x["h"])), "<p>%s</p>" % nb(esc(x["b"])) if x["b"] else "", x["t"], x["r"], esc(x["yh"]))
+    li = [[x["id"], x["t"], x["h"], "УНИАН"] for x in T.get("more", [])] + [x + ["Труха"] for x in T["truha"]]
+    S.append('<section id="trash"><div class="w"><header><h2>Треш-угол</h2><p>УНИАН и Труха как есть. Ничего не проверяли, верить необязательно.</p></header><div class="reel">%s</div><ol class="tl">%s</ol></div></section>' % (
+        "".join(un(x) for x in T["unian"]), "".join('<li><time>%s</time><a href="%s" target="_blank" rel="noopener">%s</a><small>%s</small></li>' % (t, tu(i), nb(esc(h)), s) for i, t, h, s in li)))
 wx = "".join("<span>%s <b>%s</b></span>" % (l, text(re.sub(r"<small>.*?</small>", "", x))) for l, x in zip(("сегодня", "завтра"), re.findall(r'<div class="t">(.*?)</div>', page, re.S)))
 tick = "".join('<a href="#%s">%s</a>' % (aid(x), esc(x["h"])) for x in items[:9])
 doc = rd("template.html")
-for k, v in dict(DATE=esc(weekday + ", " + day), CITY=esc(city), WX=wx, NAV="".join('<a href="#%s">%s</a>' % n for n in nav), TICK=tick, STRIP=strip, FRONT=front, BODY="".join(S),
+for k, v in dict(DATE=esc(weekday + ", " + day), CITY=esc(city), WX=wx, TICK=tick, STRIP=strip, FRONT=front, BODY="".join(S),
                  DESC=esc(lead["h"]), VER=str(abs(hash(rd("site.css") + rd("site.js"))) % 10**8)).items():
     doc = doc.replace("{{%s}}" % k, v)
 open(os.path.join(HERE, "index.html"), "w", encoding="utf-8").write(doc)

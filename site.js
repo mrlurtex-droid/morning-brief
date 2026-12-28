@@ -5,11 +5,6 @@ document.getElementById('theme').onclick = () => {
   root.dataset.theme = dark ? 'light' : 'dark';
   try { localStorage.setItem('theme', root.dataset.theme) } catch (e) {}
 };
-// раздел, который сейчас на экране
-const links = $$('nav a'), spy = new IntersectionObserver(es => es.forEach(e => {
-  if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.hash === '#' + e.target.id));
-}), { rootMargin: '-30% 0px -65%' });
-$$('main section').forEach(s => spy.observe(s));
 // мягкое появление
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 if (!calm) {
