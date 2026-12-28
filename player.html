@@ -1,0 +1,26 @@
+<style id="tgv">
+.play span{position:absolute;left:50%;bottom:12px;transform:translateX(-50%)!important;white-space:nowrap}
+.tgv{position:relative;margin:0 0 12px;background:var(--rule)}
+.tgv iframe{display:block;width:100%;height:520px;border:0;color-scheme:light}
+.tgv button{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:24px;line-height:1;cursor:pointer}
+</style>
+<script id="tgvjs">{
+// Видео играет прямо на странице: по клику вместо кадра встаёт плеер поста из Telegram
+const open=[];
+addEventListener('click',e=>{
+  const a=e.target.closest('a.play,a.vlink');if(!a||e.ctrlKey||e.metaKey)return;
+  const m=a.href.match(/^https:\/\/t\.me\/(\w+)\/(\d+)$/);if(!m)return;
+  e.preventDefault();e.stopPropagation();
+  const old=a.classList.contains('play')?a.closest('.ph'):a;
+  const box=document.createElement('div');box.className='tgv';
+  const f=document.createElement('iframe');f.src='https://t.me/'+m[1]+'/'+m[2]+'?embed=1&single=1';f.allow='autoplay; fullscreen';f.allowFullscreen=true;f.title='Видео из Telegram';
+  const x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','Закрыть видео');
+  x.addEventListener('click',()=>{box.remove();old.style.display=''});
+  box.append(f,x);old.before(box);old.style.display='none';open.push(f);
+},true);
+addEventListener('message',e=>{
+  if(e.origin!=='https://t.me')return;
+  const f=open.find(f=>f.contentWindow===e.source);if(!f)return;
+  try{const d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(d.event==='resize'&&d.height>50)f.style.height=Math.min(+d.height,Math.round(f.offsetWidth*1.4)+110)+'px'}catch(_){}
+});
+}</script>
