@@ -23,6 +23,35 @@ day = rest.split("·")[0].strip(); city = rest.split("·")[1].strip() if "·" in
 E = json.loads(rd("data/edits.json"))
 if E.get("date") != day: E = {}
 
+# --- архив прошлых выпусков: archive/<ГГГГ-ММ-ДД>/ и archive/issues.json ---
+import datetime
+MON = {"января": 1, "февраля": 2, "марта": 3, "апреля": 4, "мая": 5, "июня": 6, "июля": 7, "августа": 8, "сентября": 9, "октября": 10, "ноября": 11, "декабря": 12}
+def iso(dm):  # "28 декабря" -> "2026-12-28" (год: ближайший к сегодняшнему дню)
+    d, m = dm.split()[:2]; t = datetime.date.today(); m = MON[m]
+    y = t.year - 1 if m - t.month > 6 else t.year + 1 if t.month - m > 6 else t.year
+    return "%04d-%02d-%02d" % (y, m, int(d))
+ISSUE = iso(day)
+AJ = os.path.join(HERE, "archive", "issues.json")
+ARC = json.load(open(AJ, encoding="utf-8")) if os.path.isfile(AJ) else []
+cur = os.path.join(HERE, "index.html")
+if os.path.isfile(cur):
+    old = open(cur, encoding="utf-8").read()
+    oday = text(one(r"<title>Утренняя сводка — (.*?)</title>", old))
+    oiso = iso(oday.split(",")[-1].strip()) if oday else ""
+    if oiso and oiso != ISSUE and not any(a["d"] == oiso for a in ARC):
+        AD = os.path.join(HERE, "archive", oiso); os.makedirs(AD, exist_ok=True)
+        if os.path.isdir(os.path.join(HERE, "img")): shutil.copytree(os.path.join(HERE, "img"), os.path.join(AD, "img"), dirs_exist_ok=True)
+        a = old.replace('href="site.css', 'href="../../site.css').replace('src="site.js', 'src="../../site.js').replace('href="fonts/', 'href="../../fonts/')
+        a = re.sub(r'<script src="weather\.js[^"]*"></script>\n?', "", a)          # погода того дня, без живой подмены
+        a = a.replace('<h1 class="logo"><a href="#top">', '<h1 class="logo"><a href="../../" title="Свежий выпуск">').replace('href="archive/', 'href="../')
+        open(os.path.join(AD, "index.html"), "w", encoding="utf-8").write(a)
+        lead_ = one(r'(<article class="lead".*?</article>)', old)
+        ARC.append(dict(d=oiso, title=oday, h=text(one(r"<h2>(.*?)</h2>", lead_)), img=one(r'src="img/([^"]+)"', lead_),
+                        ids=sorted(set(re.findall(r'href="(https://(?!i\.ytimg)[^"#]+)"', old)))))
+        ARC.sort(key=lambda a: a["d"], reverse=True)
+        json.dump(ARC, open(AJ, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+SEEN = {u for a in ARC if a["d"] < ISSUE for u in a["ids"]}   # посты прошлых выпусков не повторяем
+
 items, seen = [], {}
 for a in re.findall(r'<article class="tg.*?</article>', page, re.S):
     pid = one(r't\.me/(\w+/\d+)"', a)
@@ -63,6 +92,15 @@ for it in items:
 games = []
 for x in E.get("vg", []):
     games.append(dict(x, url="https://t.me/" + x["id"], ch="ru2chvg", src="VG/Двач", video=x.get("video", []), when=x["t"], top=False, vid=False))
+out = [x for x in out if x["url"] not in SEEN]
+games = [x for x in games if x["url"] not in SEEN]
+for g in E.get("poe", []): g["items"] = [x for x in g["items"] if x["u"] not in SEEN]
+if E.get("poe"): E["poe"] = [g for g in E["poe"] if g["items"]]
+if E.get("trash"):
+    T_ = E["trash"]; tu_ = lambda i: "https://t.me/" + i
+    T_["unian"] = [x for x in T_.get("unian", []) if tu_(x["id"]) not in SEEN]; T_["more"] = [x for x in T_.get("more", []) if tu_(x["id"]) not in SEEN]
+    T_["truha"] = [x for x in T_.get("truha", []) if tu_(x[0]) not in SEEN]
+    if not (T_["unian"] or T_["more"] or T_["truha"]): E["trash"] = {}
 items = sorted(out, key=lambda x: x["key"], reverse=True)
 
 O = os.path.join(HERE, "img"); shutil.rmtree(O, ignore_errors=True); os.makedirs(O); size = {}
@@ -106,6 +144,7 @@ def card(it, cls="", pic=True, body=True, tag="h3", src=True):
 def sec(i, title, inner, cls="", note=""):
     return '<section id="%s" class="%s"><div class="w"><header class="sh"><h2>%s</h2>%s</header>%s</div></section>' % (i, cls, title, "<span>%s</span>" % note if note else "", inner)
 
+if not items: sys.exit("Нет ни одной новой новости: все уже были в прошлых выпусках (archive/issues.json). Нужны свежие посты.")
 left = list(items)
 def take(f, n=99):
     g = [x for x in left if f(x)][:n]
@@ -208,6 +247,12 @@ if E.get("trash"):
     li = [[x["id"], x["t"], x["h"], "УНИАН"] for x in T.get("more", [])] + [x + ["Труха"] for x in T["truha"]]
     S.append('<section id="trash"><div class="w"><header><h2>Треш-угол</h2><p>УНИАН и Труха как есть. Ничего не проверяли, верить необязательно.</p></header><div class="reel">%s</div><ol class="tl">%s</ol></div></section>' % (
         "".join(un(x) for x in T["unian"]), "".join('<li><time>%s</time><a href="%s" target="_blank" rel="noopener">%s</a><small>%s</small></li>' % (t, tu(i), nb(esc(h)), s) for i, t, h, s in li)))
+if ARC:  # прошлые выпуски, свежие сверху
+    def iss(a):
+        p = "archive/%s/" % a["d"]; im = "archive/%s/img/%s" % (a["d"], a["img"])
+        pic = '<a class="pw" href="%s"><img src="%s" alt="%s" loading="lazy"></a>' % (p, im, esc(a["h"])) if a["img"] and os.path.isfile(os.path.join(HERE, im)) else ""
+        return '<article class="c">%s<h3><a href="%s">%s</a></h3><p>%s</p></article>' % (pic, p, esc(a["title"]), nb(esc(a["h"])))
+    S.append(sec("archive", "Прошлые выпуски", '<div class="kbl">%s</div>' % "".join(iss(a) for a in ARC if a["d"] < ISSUE), "", "%d" % len([a for a in ARC if a["d"] < ISSUE])))
 W = [(text(one(r"^(.*?)<small>", t)), text(one(r"<small>(.*?)</small>", t)), text(p)) for t, p in re.findall(r'<div class="t">(.*?)</div>\s*<p>(.*?)</p>', page, re.S)]
 wx = '<a class="wx" href="#weather"><i class="wi"></i><em>%s</em> <b>%s</b><span></span></a>' % (esc(city), W[0][0].replace("F", "")) if W else ""
 if W:
