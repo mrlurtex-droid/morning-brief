@@ -1,25 +1,180 @@
-"""Собирает сайт из страницы-сводки: python3 build.py <index.html> <папка img>"""
-import os, re, shutil, sys
-src, imgs = sys.argv[1], sys.argv[2]
-here = os.path.dirname(os.path.abspath(__file__))
-s = open(src, encoding="utf-8").read()
-player = open(os.path.join(here, "player.html"), encoding="utf-8").read()
-head = '<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><link rel="icon" href="data:,">'
-s = re.sub(r'<meta name="claude:search"[^>]*>', "", s)
-s = s.replace("</title>", "</title>\n" + head, 1)
-s = s.replace("Смотреть в Telegram</span>", "Смотреть</span>").replace("▶ Смотреть видео в Telegram", "▶ Смотреть видео")
-i = s.rindex("</body>")
-s = s[:i] + player + s[i:]
-names = sorted(set(re.findall(r'src="img/([^"/]+)"', s)))
-missing = [n for n in names if not os.path.isfile(os.path.join(imgs, n))]
-if missing:
-    sys.exit("Нет файлов: " + ", ".join(missing))
-out = os.path.join(here, "img")
-if os.path.realpath(out) == os.path.realpath(imgs):
-    sys.exit("Папка с фото должна быть вне репозитория")
-shutil.rmtree(out, ignore_errors=True)
-os.makedirs(out)
-for n in names:
-    shutil.copy(os.path.join(imgs, n), out)
-open(os.path.join(here, "index.html"), "w", encoding="utf-8").write(s)
-print("ok", len(names), "фото")
+"""Собирает сайт: python3 build.py <страница-сводка index.html> <папка img>
+Новости берутся из карточек сводки, поправки, видео и добавки из data/edits.json (действуют только на свою дату)."""
+import html, json, os, re, shutil, sys
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__))
+src, imgdir = sys.argv[1], sys.argv[2]
+page = open(src, encoding="utf-8").read()
+rd = lambda p: open(os.path.join(HERE, p), encoding="utf-8").read()
+esc = lambda s: html.escape(s, quote=True)
+NAMES = {"ru2ch": "Ньюсач", "dvachannel": "Двач", "alexandrshtefanov": "Штефанов", "KB_Announcments": "Карельский бальзам"}
+
+def text(s): return html.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ").strip()
+def nb(s):  # неразрывные пробелы после коротких слов и в числах
+    s = re.sub(r"(?<![\w-])([А-Яа-яA-Za-z]{1,2}) (?=\S)", lambda m: m.group(1) + "\xa0", s)
+    return re.sub(r"(\d) (?=(\d{3}\b|млн|млрд|трлн|тыс|км|%|₽))", lambda m: m.group(1) + "\xa0", s).replace(" —", "\xa0—")
+def one(rx, s, d=""):
+    m = re.search(rx, s, re.S); return m.group(1) if m else d
+
+date_line = text(one(r'<p class="date">(.*?)</p>', page))
+weekday, _, rest = date_line.partition(",")
+day = rest.split("·")[0].strip(); city = rest.split("·")[1].strip() if "·" in rest else ""
+E = json.loads(rd("data/edits.json"))
+if E.get("date") != day: E = {}
+
+items, seen = [], {}
+for a in re.findall(r'<article class="tg.*?</article>', page, re.S):
+    pid = one(r't\.me/(\w+/\d+)"', a)
+    if not pid: continue
+    cls = one(r'class="([^"]*)"', a).split()
+    key = pid + "v" if pid in seen else pid
+    if key in seen: continue
+    seen[key] = 1
+    ps = [text(p) for p in re.findall(r"<p>(.*?)</p>", one(r'<div class="tg-b">(.*?)</div>', a), re.S)]
+    f = [text(x) for x in re.findall(r"<span>(.*?)</span>", one(r'<div class="tg-f">(.*?)</div>', a))]
+    items.append(dict(id=key, url="https://t.me/" + pid, h=re.sub(r'^[^\w«"]+', "", ps[0]), b=ps[1:], t=f[-1] if f else "",
+        v=re.sub(r"[^\d.KMК]", "", f[0]) if len(f) > 1 else "", img=re.findall(r'src="img/([^"]+)"', a),
+        r=[text(x) for x in re.findall(r"<span>(.*?)</span>", one(r'<div class="rx">(.*?)</div>', a))], top="top" in cls, vid="vid" in cls))
+for x in E.get("add", []):
+    if x["id"] not in seen: items.append(dict(url="https://t.me/" + x["id"], img=x.get("img", []), r=x.get("r", []), top=False, vid=False, **{k: x[k] for k in ("id", "t", "v", "h", "b")}))
+used_sets = set(); out = []
+for it in items:
+    i = it["id"]
+    if i in E.get("drop", []): continue
+    it["t"] = E.get("time", {}).get(i, it["t"]); it["img"] = E.get("photos", {}).get(i, it["img"])
+    if i in E.get("head", {}): it["h"], it["b"] = E["head"][i][0], E["head"][i][1:]
+    s = tuple(it["img"])
+    if s and s in used_sets: continue      # один и тот же альбом в двух каналах
+    used_sets.add(s)
+    it["ch"] = it["url"].split("/")[3]; it["src"] = NAMES.get(it["ch"], it["ch"])
+    it["video"] = E.get("video", {}).get(i, [])
+    m = re.match(r"(?:(\d+) ([а-я]+),? )?(\d+):(\d+)", it["t"])
+    d, mo, hh, mm = m.groups() if m else (None, None, "0", "0")
+    order = {"ноя": 11, "дек": 12, "янв": 13, "фев": 14}
+    it["key"] = ((order.get((mo or "")[:3], 0) * 100 + int(d)) if d else 9999, int(hh), int(mm))
+    today = int(re.match(r"\d+", day).group())
+    it["clock"] = "%d:%s" % (int(hh), mm)
+    it["when"] = it["clock"] if not d else ("вчера, " + it["clock"] if int(d) == today - 1 else "%s %s" % (d, mo))
+    out.append(it)
+items = sorted(out, key=lambda x: x["key"], reverse=True)
+
+O = os.path.join(HERE, "img"); shutil.rmtree(O, ignore_errors=True); os.makedirs(O); size = {}
+def use(n):
+    if n not in size:
+        im = Image.open(os.path.join(imgdir, n)); size[n] = im.size
+        shutil.copy(os.path.join(imgdir, n), O)
+    return size[n]
+ar = lambda n: use(n)[0] / use(n)[1]
+have = lambda n: os.path.isfile(os.path.join(imgdir, n))
+for it in items: it["img"] = [n for n in it["img"] if have(n)]
+
+def img(n, alt, eager=False):
+    w, h = use(n)
+    return '<img src="img/%s" width="%d" height="%d" alt="%s"%s>' % (n, w, h, esc(alt), "" if eager else ' loading="lazy"')
+def figure(it, eager=False, lo=.8, hi=2.2):
+    g = it["img"]; a = max(lo, min(hi, ar(g[0])))
+    if len(g) == 1:
+        a = ar(g[0]) if ar(g[0]) >= .5 else .5
+        return '<button class="fig" style="--a:%.4f" data-z aria-label="Открыть фото">%s</button>' % (a, img(g[0], it["h"], eager))
+    sl = "".join('<button class="sl" data-z aria-label="Открыть фото %d">%s</button>' % (k + 1, img(n, it["h"], eager and not k)) for k, n in enumerate(g))
+    return '<div class="album" style="--a:%.4f"><div class="track">%s</div><button class="ar pv" aria-label="Назад">‹</button><button class="ar nx" aria-label="Дальше">›</button><span class="cnt">1 / %d</span></div>' % (a, sl, len(g))
+def video(it):
+    vs = it["video"]; out = []
+    if "yt" in vs[0]:
+        return '<div class="vid yt" role="button" tabindex="0" aria-label="Смотреть видео" data-yt="%s" style="--a:1.7778"><img src="https://i.ytimg.com/vi/%s/hqdefault.jpg" alt="%s" loading="lazy" style="object-fit:cover"></div>' % (vs[0]["yt"], vs[0]["yt"], esc(it["h"]))
+    for k, v in enumerate(vs):
+        n = "v_" + v["p"].replace("/", "_") + ".jpg"
+        ps = img(n, it["h"]) if have(n) else ""
+        out.append('<div class="vid" data-p="%s" data-top="%d" data-h="%d" style="--a:%.4f"%s>%s</div>' % (v["p"], v["top"], v["h"], 491 / v["h"], " hidden" if k else "", ps))
+    tabs = "" if len(vs) < 2 else '<div class="tabs">%s</div>' % "".join('<button%s>Видео %d<small>%s</small></button>' % (' class="on"' if not k else "", k + 1, v["d"]) for k, v in enumerate(vs))
+    return "".join(out) + tabs
+def meta(it, src=True):
+    r = "".join("<span>%s</span>" % esc(x) for x in it["r"][:2])
+    return '<p class="meta">%s<time>%s</time>%s<a href="%s" target="_blank" rel="noopener">Обсудить</a></p>' % (
+        '<b class="s-%s">%s</b>' % (it["ch"], it["src"]) if src else "", it["when"], '<span class="rx">%s</span>' % r if r else "", it["url"])
+aid = lambda it: "n" + re.sub(r"\D", "", it["id"].split("/")[1]) + ("v" if it["id"].endswith("v") else "") + it["ch"][0]
+def card(it, cls="", pic=True, body=True, tag="h3", src=True):
+    m = video(it) if it["video"] else figure(it) if pic and it["img"] else ""
+    return '<article class="c %s" id="%s">%s<%s>%s</%s>%s%s</article>' % (cls, aid(it), m, tag, nb(esc(it["h"])), tag,
+        "".join("<p>%s</p>" % nb(esc(p)) for p in it["b"]) if body else "", meta(it, src))
+def sec(i, title, inner, cls="", note=""):
+    return '<section id="%s" class="%s"><div class="w"><header class="sh"><h2>%s</h2>%s</header>%s</div></section>' % (i, cls, title, "<span>%s</span>" % note if note else "", inner)
+
+left = list(items)
+def take(f, n=99):
+    g = [x for x in left if f(x)][:n]
+    for x in g: left.remove(x)
+    return g
+isyt = lambda x: bool(x["video"]) and "yt" in x["video"][0]
+vids = take(lambda x: x["video"] and not isyt(x))
+lead = (take(lambda x: x["top"], 1) or take(lambda x: x["img"] and x["ch"] != "alexandrshtefanov", 1) or take(lambda x: True, 1))[0]
+kb = take(lambda x: x["ch"] == "KB_Announcments")
+sht = take(lambda x: x["ch"] == "alexandrshtefanov")
+# тема дня: самое частое имя собственное из заголовка главной новости
+words = [w[:3] for w in re.findall(r"(?<=\s)[«]?([А-ЯЁ][а-яё]{3,})", lead["h"])]
+cnt = {w: sum(w in x["h"] for x in left) for w in words}
+stem = max(cnt, key=cnt.get) if cnt else ""
+topic = take(lambda x: stem in x["h"]) if stem and cnt[stem] >= 4 else []
+views = lambda x: float(re.sub(r"[^\d.]", "", x["v"]) or 0) * (1000 if re.search("[KК]", x["v"]) else 1)
+side = [x for x in left if x["img"] and len(x["img"]) == 1 and ar(x["img"][0]) > 1.2 and ar(x["img"][0]) < 1.9]
+side = sorted(side, key=views, reverse=True)[:2]
+side += sorted([x for x in left if not x["img"]], key=views, reverse=True)[:3 - len(side)]
+for x in side: left.remove(x)
+pics = take(lambda x: x["img"])
+
+newest = [x for x in items if x is not lead and x not in side][:8]
+brief = "".join('<li><time>%s</time><a href="#%s">%s</a></li>' % (x["when"], aid(x), nb(esc(x["h"]))) for x in newest)
+front = '<div class="w front"><div class="side">%s</div><article class="lead" id="%s"><h2>%s</h2>%s%s%s</article><aside class="brief"><h4>Последнее</h4><ol>%s</ol></aside></div>' % (
+    "".join(card(x) for x in side), aid(lead), nb(esc(lead["h"])), (video(lead) if lead["video"] else figure(lead, True, 1.2, 1.8)) if lead["img"] else "",
+    "".join("<p%s>%s</p>" % (' class="deck"' if not k else "", nb(esc(p))) for k, p in enumerate(lead["b"])), meta(lead), brief)
+
+def shape(x): return 1.7778 if isyt(x) else max(.8, min(1.9, ar(x["img"][0])))
+def rows(xs, src=True):  # ряды одинаковой высоты: каждое фото целиком
+    A = [shape(x) for x in xs]; n = len(xs); best = [0] + [1e9] * n; cut = [0] * (n + 1)
+    for j in range(1, n + 1):
+        for i in range(max(0, j - 4), j):
+            c = best[i] + (sum(A[i:j]) - 3.7) ** 2 + (9 if j - i == 1 else 0)
+            if c < best[j]: best[j], cut[j] = c, i
+    r = []; j = n
+    while j: r.insert(0, (cut[j], j)); j = cut[j]
+    return "".join('<div class="row">%s</div>' % "".join('<div style="--g:%.4f">%s</div>' % (A[k], card(xs[k], src=src)) for k in range(i, j)) for i, j in r)
+
+def quotes():
+    ec = one(r'(<section class="econ".*?</section>)', page); cols = []
+    for g in re.findall(r'<div class="eg">(.*?)(?=<div class="eg">|<p class="esrc"|</section>)', ec, re.S):
+        q = "".join('<tr><th>%s<small>%s</small></th><td>%s</td><td class="%s">%s</td></tr>' % (
+            text(one(r"<b>(.*?)</b>", x)), text(one(r"<small>(.*?)</small>", x)), text(one(r'class="v">(.*?)</span>', x)),
+            "up" if float(p or 0) > 0 else "dn" if float(p or 0) < 0 else "", text(one(r'class="d">(.*?)</span>', x)) or "—")
+            for p, x in re.findall(r'<div class="q"[^>]*data-p="([^"]*)"[^>]*>(.*?)</div>', g, re.S))
+        fg = one(r'(<div class="fg".*?</div>)', g); f = ""
+        if fg:
+            v = one(r'data-v="(\d+)"', fg)
+            f = '<div class="fear"><p>%s: <b>%s</b>, %s</p><div class="scale"><i style="left:%s%%"></i></div><p class="ends"><span>страх</span><span>жадность</span></p></div>' % (text(one(r"<b>(.*?)</b>", fg)), v, text(one(r"<small>(.*?)</small>", fg)), v)
+        cols.append("<div><h4>%s</h4><table>%s</table>%s</div>" % (text(one(r"<h5>(.*?)</h5>", g)), q, f))
+    return '<div class="cols3">%s</div><p class="src">%s</p>' % ("".join(cols), text(one(r'<p class="esrc">(.*?)</p>', ec))) if cols else ""
+
+S = []
+cols = lambda n: "grid4 n3" if n % 4 and (n % 3 == 0 or n == 3) else "grid4"
+if topic: S.append(sec("topic", "По теме: " + nb(esc(re.split("[:—]", lead["h"])[0].strip())), '<div class="%s">%s</div>' % (cols(len(topic)), "".join(card(x, pic=bool(x["img"]) and ar(x["img"][0]) > .9) for x in sorted(topic, key=lambda x: not x["img"])))))
+if vids: S.append(sec("video", "Видео", '<div class="reel">%s</div>' % "".join('<div style="--g:%.4f">%s</div>' % (491 / x["video"][0]["h"], card(x)) for x in vids), "dark", "%d" % sum(len(x["video"]) for x in vids)))
+if pics: S.append(sec("photo", "Фото дня", rows(pics)))
+q = quotes()
+if q: S.append(sec("money", "Экономика", q))
+if kb:
+    big = [x for x in kb if x["img"]]; sm = [x for x in kb if not x["img"]]
+    S.append(sec("kb", "Карельский бальзам", (rows(big, False) if big else "") + '<div class="kbl">%s</div>' % "".join(card(x, src=False) for x in sm), "", "канал в Telegram"))
+if sht:
+    p = [x for x in sht if x["img"] or isyt(x)]; t = [x for x in sht if x not in p]
+    S.append(sec("column", "Колонка Александра Штефанова", (rows(p, False) if p else "") + ('<div class="%s thin">%s</div>' % (cols(len(t)), "".join(card(x, src=False) for x in t)) if t else ""), "tint", "историк, блогер"))
+if left:
+    li = "".join('<li data-s="%s" id="%s"><time>%s</time><div><h3>%s</h3>%s%s</div></li>' % (x["ch"], aid(x), x["when"], nb(esc(x["h"])), "".join("<p>%s</p>" % nb(esc(p)) for p in x["b"]), meta(x)) for x in left)
+    S.append(sec("feed", "Лента", '<ol class="feed">%s</ol>' % li))
+nav = [("top", "Главное")] + [(i, n) for i, n in (("video", "Видео"), ("photo", "Фото"), ("money", "Экономика"), ("kb", "Карельский бальзам"), ("column", "Штефанов"), ("feed", "Лента")) if any('id="%s"' % i in s for s in S)]
+wx = "".join("<span>%s <b>%s</b></span>" % (l, text(re.sub(r"<small>.*?</small>", "", x))) for l, x in zip(("сегодня", "завтра"), re.findall(r'<div class="t">(.*?)</div>', page, re.S)))
+tick = "".join('<a href="#%s">%s</a>' % (aid(x), esc(x["h"])) for x in items[:9])
+doc = rd("template.html")
+for k, v in dict(DATE=esc(weekday + ", " + day), CITY=esc(city), WX=wx, NAV="".join('<a href="#%s">%s</a>' % n for n in nav), TICK=tick, FRONT=front, BODY="".join(S),
+                 DESC=esc(lead["h"]), VER=str(abs(hash(rd("site.css") + rd("site.js"))) % 10**8)).items():
+    doc = doc.replace("{{%s}}" % k, v)
+open(os.path.join(HERE, "index.html"), "w", encoding="utf-8").write(doc)
+print("ok: новостей %d, видео %d, фото %d; тема «%s» %d" % (len(items), len(vids), len(size), stem, len(topic)))

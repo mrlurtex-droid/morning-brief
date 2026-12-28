@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Утренняя сводка — {{DATE}}</title>
+<meta name="description" content="{{DESC}}">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23b01116'/%3E%3Cpath d='M9 7l7 11L23 7h-4l-3 5-3-5zM10 25h8l3-6' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/source-serif-4-cyrillic-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?{{VER}}">
+<script>try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}document.documentElement.classList.add('js')</script>
+</head>
+<body id="top">
+<div class="bar"><div class="w"><span>{{DATE}}</span><span class="wx"><em>{{CITY}}</em>{{WX}}</span><button id="theme" aria-label="Светлая или тёмная тема"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button></div></div>
+<h1 class="logo"><a href="#top">Утренняя сводка</a></h1>
+<nav><div class="w">{{NAV}}</div></nav>
+<div class="tick"><div class="w"><b>Молния</b><div class="run"><div>{{TICK}}</div><div aria-hidden="true" inert>{{TICK}}</div></div></div></div>
+<main>{{FRONT}}{{BODY}}</main>
+<footer><div class="w"><b>Утренняя сводка</b><p>Новости из каналов Двач, Ньюсач, Карельский бальзам и Александр Штефанов. Погода: NWS. Время по Нью-Йорку.</p></div></footer>
+<dialog id="box"><button class="x" aria-label="Закрыть">×</button><button class="ar pv" aria-label="Назад">‹</button><img alt=""><button class="ar nx" aria-label="Дальше">›</button><p></p></dialog>
+<script src="site.js?{{VER}}"></script>
+</body>
+</html>
