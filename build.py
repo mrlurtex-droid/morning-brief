@@ -143,20 +143,38 @@ def rows(xs, src=True):  # ряды одинаковой высоты: кажд�
     return "".join('<div class="row">%s</div>' % "".join('<div style="--g:%.4f">%s</div>' % (A[k], card(xs[k], src=src)) for k in range(i, j)) for i, j in r)
 
 def quotes():
-    ec = one(r'(<section class="econ".*?</section>)', page); cols = []
+    ec = one(r'(<section class="econ".*?</section>)', page)
+    if not ec: return "", ""
+    cells, blocks, fear = {}, [], ""
     for g in re.findall(r'<div class="eg">(.*?)(?=<div class="eg">|<p class="esrc"|</section>)', ec, re.S):
-        q = "".join('<tr><th>%s<small>%s</small></th><td>%s</td><td class="%s">%s</td></tr>' % (
-            text(one(r"<b>(.*?)</b>", x)), text(one(r"<small>(.*?)</small>", x)), text(one(r'class="v">(.*?)</span>', x)),
-            "up" if float(p or 0) > 0 else "dn" if float(p or 0) < 0 else "", text(one(r'class="d">(.*?)</span>', x)) or "—")
-            for p, x in re.findall(r'<div class="q"[^>]*data-p="([^"]*)"[^>]*>(.*?)</div>', g, re.S))
-        fg = one(r'(<div class="fg".*?</div>)', g); f = ""
-        if fg:
-            v = one(r'data-v="(\d+)"', fg)
-            f = '<div class="fear"><p>%s: <b>%s</b>, %s</p><div class="scale"><i style="left:%s%%"></i></div><p class="ends"><span>страх</span><span>жадность</span></p></div>' % (text(one(r"<b>(.*?)</b>", fg)), v, text(one(r"<small>(.*?)</small>", fg)), v)
-        cols.append("<div><h4>%s</h4><table>%s</table>%s</div>" % (text(one(r"<h5>(.*?)</h5>", g)), q, f))
-    return '<div class="cols3">%s</div><p class="src">%s</p>' % ("".join(cols), text(one(r'<p class="esrc">(.*?)</p>', ec))) if cols else ""
+        rows_ = []
+        for p, x in re.findall(r'<div class="q"[^>]*data-p="([^"]*)"[^>]*>(.*?)</div>', g, re.S):
+            tk = text(one(r"<small>(.*?)</small>", x)); p = float(p or 0)
+            r = dict(n=text(one(r"<b>(.*?)</b>", x)), k=tk, v=text(one(r'class="v">(.*?)</span>', x)), d=text(one(r'class="d">(.*?)</span>', x)), c="up" if p > 0 else "dn" if p < 0 else "", p=p)
+            rows_.append(r); cells[tk] = r
+        fg = one(r'(<div class="fg".*?</div>)', g)
+        if fg: fear = one(r'data-v="(\d+)"', fg), text(one(r"<small>(.*?)</small>", fg))
+        blocks.append((text(one(r"<h5>(.*?)</h5>", g)), rows_))
+    roll = lambda r: '<span class="num" data-n>%s</span>' % r["v"]
+    coin = [r for t, b in blocks for r in b if r["k"] in ("BTC", "ETH", "SOL")]
+    crypto = "".join('<div class="coin" data-coin="%s"><div class="ct"><h4>%s<small>%s</small></h4><span class="chg %s">%s</span></div><p class="price">%s</p><div class="chart"></div><p class="hl"></p></div>' % (
+        r["k"], r["n"], r["k"], r["c"], r["d"], roll(r)) for r in coin)
+    tables = ""
+    for t, b in blocks:
+        b = [r for r in b if r not in coin]
+        if not b: continue
+        top = max([abs(r["p"]) for r in b] + [.01])
+        tables += '<div class="qt"><h4>%s</h4><table>%s</table></div>' % (t, "".join(
+            '<tr><th>%s<small>%s</small><i class="mv %s" style="--m:%.2f"></i></th><td>%s</td><td class="%s">%s</td></tr>' % (r["n"], r["k"], r["c"], abs(r["p"]) / top, roll(r), r["c"], r["d"] or "—") for r in b))
+    if fear:
+        tables += '<div class="qt fearbox" data-v="%s"><h4>Страх и жадность, крипта</h4><div class="gauge"><svg viewBox="0 0 200 112" aria-hidden="true"><defs><linearGradient id="gg"><stop stop-color="#d32f2f"/><stop offset=".5" stop-color="#e0b020"/><stop offset="1" stop-color="#1fa35c"/></linearGradient></defs><path d="M16 100a84 84 0 0 1 168 0" fill="none" stroke="url(#gg)" stroke-width="15" stroke-linecap="round"/><g class="needle"><path d="M97 100l3-70 3 70z"/><circle cx="100" cy="100" r="7"/></g></svg><p><b class="num" data-n>%s</b><span>%s</span></p></div><div class="fh"></div></div>' % (fear[0], fear[0], fear[1])
+    strip = "".join('<a href="#money" data-s="%s"><b>%s</b> %s <i class="%s">%s</i></a>' % (k, r["n"], roll(r), r["c"], r["d"]) for k, r in sorted(cells.items(), key=lambda z: ["BTC", "ETH", "SOL", "USD", "EUR", "CNY", "SPX", "DJI", "IXIC", "RUT"].index(z[0]) if z[0] in ["BTC", "ETH", "SOL", "USD", "EUR", "CNY", "SPX", "DJI", "IXIC", "RUT"] else 99))
+    body = '<div class="ranges" role="group" aria-label="Период графика"><button data-r="1">24 часа</button><button data-r="7" class="on">7 дней</button><button data-r="30">30 дней</button><span class="live" hidden><i></i>обновляется сейчас</span></div><div class="coins">%s</div><div class="cols3">%s</div><p class="src">%s Графики крипты: CoinGecko, индекс страха: alternative.me.</p>' % (crypto, tables, text(one(r'<p class="esrc">(.*?)</p>', ec)))
+    return body, strip
 
 S = []
+q, strip = quotes()
+if q: S.append(sec("money", "Экономика", q))
 cols = lambda n: "grid4 n3" if n % 4 and (n % 3 == 0 or n == 3) else "grid4"
 if topic:
     wide = [x for x in topic if x["img"] and ar(x["img"][0]) > .9][:1]; rest = [x for x in topic if x not in wide]
@@ -164,8 +182,6 @@ if topic:
         "" if wide else " all", "".join(card(x) for x in wide), "".join(card(x, pic=False) for x in rest))))
 if vids: S.append(sec("video", "Видео", '<div class="reel">%s</div>' % "".join('<div style="--g:%.4f">%s</div>' % (491 / x["video"][0]["h"], card(x)) for x in vids), "dark", "%d" % sum(len(x["video"]) for x in vids)))
 if pics: S.append(sec("photo", "Фото дня", rows(pics)))
-q = quotes()
-if q: S.append(sec("money", "Экономика", q))
 if kb:
     big = [x for x in kb if x["img"]]; sm = [x for x in kb if not x["img"]]
     S.append(sec("kb", "Карельский бальзам", (rows(big, False) if big else "") + '<div class="kbl">%s</div>' % "".join(card(x, src=False) for x in sm), "", "канал в Telegram"))
@@ -175,11 +191,11 @@ if sht:
 if left:
     li = "".join('<li data-s="%s" id="%s"><time>%s</time><div><h3>%s</h3>%s%s</div></li>' % (x["ch"], aid(x), x["when"], nb(esc(x["h"])), "".join("<p>%s</p>" % nb(esc(p)) for p in x["b"]), meta(x)) for x in left)
     S.append(sec("feed", "Лента", '<ol class="feed">%s</ol>' % li))
-nav = [("top", "Главное")] + [(i, n) for i, n in (("video", "Видео"), ("photo", "Фото"), ("money", "Экономика"), ("kb", "Карельский бальзам"), ("column", "Штефанов"), ("feed", "Лента")) if any('id="%s"' % i in s for s in S)]
+nav = [("top", "Главное")] + [(i, n) for i, n in (("money", "Экономика"), ("video", "Видео"), ("photo", "Фото"), ("kb", "Карельский бальзам"), ("column", "Штефанов"), ("feed", "Лента")) if any('id="%s"' % i in s for s in S)]
 wx = "".join("<span>%s <b>%s</b></span>" % (l, text(re.sub(r"<small>.*?</small>", "", x))) for l, x in zip(("сегодня", "завтра"), re.findall(r'<div class="t">(.*?)</div>', page, re.S)))
 tick = "".join('<a href="#%s">%s</a>' % (aid(x), esc(x["h"])) for x in items[:9])
 doc = rd("template.html")
-for k, v in dict(DATE=esc(weekday + ", " + day), CITY=esc(city), WX=wx, NAV="".join('<a href="#%s">%s</a>' % n for n in nav), TICK=tick, FRONT=front, BODY="".join(S),
+for k, v in dict(DATE=esc(weekday + ", " + day), CITY=esc(city), WX=wx, NAV="".join('<a href="#%s">%s</a>' % n for n in nav), TICK=tick, STRIP=strip, FRONT=front, BODY="".join(S),
                  DESC=esc(lead["h"]), VER=str(abs(hash(rd("site.css") + rd("site.js"))) % 10**8)).items():
     doc = doc.replace("{{%s}}" % k, v)
 open(os.path.join(HERE, "index.html"), "w", encoding="utf-8").write(doc)
