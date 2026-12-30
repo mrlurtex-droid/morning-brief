@@ -266,10 +266,12 @@ if ARC:  # прошлые выпуски, свежие сверху
         return '<article class="c">%s<h3><a href="%s">%s</a></h3><p>%s</p></article>' % (pic, p, esc(a["title"]), nb(esc(a["h"])))
     S.append(sec("archive", "Прошлые выпуски", '<div class="kbl">%s</div>' % "".join(iss(a) for a in ARC if a["d"] < ISSUE), "", "%d" % len([a for a in ARC if a["d"] < ISSUE])))
 W = [(text(one(r"^(.*?)<small>", t)), text(one(r"<small>(.*?)</small>", t)), text(p)) for t, p in re.findall(r'<div class="t">(.*?)</div>\s*<p>(.*?)</p>', page, re.S)]
-wx = '<a class="wx" href="#weather"><i class="wi"></i><em>%s</em> <b>%s</b><span></span></a>' % (esc(city), W[0][0].replace("F", "")) if W else ""
+FtoC = lambda t: (lambda m: str(round((int(m.group()) - 32) / 1.8)) if m else t)(re.search(r"-?\d+", t))  # погода в Цельсиях (Влад 30.12)
+Fn = lambda t: (re.search(r"-?\d+", t) or [""])[0]
+wx = '<a class="wx" href="#weather"><i class="wi"></i><em>%s</em> <b>%s°</b><span></span></a>' % (esc(city), FtoC(W[0][0])) if W else ""
 if W:
     weather = rd("weather.html")
-    for k, v in dict(CITY=esc(city), T=W[0][0].replace("°F", ""), C=esc(W[0][1]), TXT=nb(esc(W[0][2])), T2=W[1][0].replace("F", "") if len(W) > 1 else "", TXT2=nb(esc(W[1][2])) if len(W) > 1 else "").items():
+    for k, v in dict(CITY=esc(city), T=FtoC(W[0][0]), C=Fn(W[0][0]) + "°F", TXT=nb(esc(W[0][2])), T2=FtoC(W[1][0]) + "°" if len(W) > 1 else "", TXT2=nb(esc(W[1][2])) if len(W) > 1 else "").items():
         weather = weather.replace("{{%s}}" % k, v)
     S.insert(0, weather)
 tick = "".join('<a href="#%s">%s</a>' % (aid(x), esc(x["h"])) for x in items[:9])

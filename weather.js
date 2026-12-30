@@ -22,20 +22,20 @@ if (root) (async () => {
     const [hj, dj] = await Promise.all([get(p.forecastHourly), get(p.forecast)]);
     const hs = hj.properties.periods.filter(h => Date.parse(h.endTime) > t).slice(0, 25), n = hs[0], k = kind(n.shortForecast), pop = x => x.probabilityOfPrecipitation?.value || 0;
     root.dataset.sky = k === 'partly' ? 'partly' : k;
-    const num = $('.big .num'); num.dataset.t = String(n.temperature); num.removeAttribute('aria-label'); num.textContent = n.temperature; $('.big small').textContent = C(n.temperature) + '°C'; $('.wt').textContent = word[k] + ' сейчас';
+    const num = $('.big .num'); num.dataset.t = String(C(n.temperature)); num.removeAttribute('aria-label'); num.textContent = C(n.temperature); $('.big small').textContent = n.temperature + '°F'; $('.wt').textContent = word[k] + ' сейчас';
     const dir = { N: 'северный', S: 'южный', E: 'восточный', W: 'западный', NW: 'северо-западный', NE: 'северо-восточный', SW: 'юго-западный', SE: 'юго-восточный' }, q = n.windDirection || '', wd = dir[q] || dir[q.slice(1)] || '';
     const hm = { hour: 'numeric', minute: '2-digit' };
-    $('.wf').innerHTML = [`Ветер <b>${parseInt(n.windSpeed)} миль/ч</b>${wd ? ', ' + wd : ''}`, n.relativeHumidity?.value != null ? `Влажность <b>${n.relativeHumidity.value}%</b>` : '', `Дождь <b>${Math.max(...hs.slice(0, 12).map(pop))}%</b>`, `Восход <b>${fmt(up, hm)}</b>`, `Закат <b>${fmt(down, hm)}</b>`].filter(Boolean).map(x => `<li>${x}</li>`).join('');
+    $('.wf').innerHTML = [`Ветер <b>${Math.round(parseInt(n.windSpeed) * 1.609)} км/ч</b>${wd ? ', ' + wd : ''}`, n.relativeHumidity?.value != null ? `Влажность <b>${n.relativeHumidity.value}%</b>` : '', `Дождь <b>${Math.max(...hs.slice(0, 12).map(pop))}%</b>`, `Восход <b>${fmt(up, hm)}</b>`, `Закат <b>${fmt(down, hm)}</b>`].filter(Boolean).map(x => `<li>${x}</li>`).join('');
     // часы
-    const W = 880, v = hs.map(h => h.temperature), lo = Math.min(...v), hi = Math.max(...v), x = i => 26 + i * (W - 52) / (hs.length - 1), y = a => 74 + (hi - a) / (hi - lo || 1) * 66;
+    const W = 880, v = hs.map(h => C(h.temperature)), lo = Math.min(...v), hi = Math.max(...v), x = i => 26 + i * (W - 52) / (hs.length - 1), y = a => 74 + (hi - a) / (hi - lo || 1) * 66;
     let d = `M${x(0)} ${y(v[0])}`; for (let i = 1; i < v.length; i++) { const m = (x(i - 1) + x(i)) / 2; d += `C${m} ${y(v[i - 1])} ${m} ${y(v[i])} ${x(i)} ${y(v[i])}` }
     $('.hc').innerHTML = `<svg viewBox="0 0 ${W} 210" role="img" aria-label="Температура по часам: от ${lo} до ${hi} градусов"><defs><linearGradient id="wgr" x2="0" y2="1"><stop stop-color="#ffd76a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></linearGradient></defs><path d="${d}V176H${x(0)}Z" fill="url(#wgr)"/><path pathLength="1" class="wl" d="${d}" fill="none" stroke="#ffd76a" stroke-width="4" stroke-linecap="round"/>` +
       hs.map((h, i) => i % 3 ? '' : `<text x="${x(i)}" y="${y(v[i]) - 14}">${v[i]}°</text><circle cx="${x(i)}" cy="${y(v[i])}" r="4.500" fill="#fff"/><svg x="${x(i) - 13}" y="${y(v[i]) - 58}" width="26" height="26" viewBox="0 0 32 32">${icon(kind(h.shortForecast), h.isDaytime).replace(/<\/?svg[^>]*>/g, '')}</svg><text class="h" x="${x(i)}" y="196">${i ? fmt(h.startTime, { hour: '2-digit', minute: '2-digit' }) : 'сейчас'}</text>` + (pop(h) >= 15 ? `<text class="p" x="${x(i)}" y="170">${pop(h)}%</text>` : '')).join('') + '</svg>';
     // дни
-    const days = {}; dj.properties.periods.forEach(a => { const key = fmt(a.startTime, { day: 'numeric', month: 'numeric' }), o = days[key] ||= { d: a.startTime, pop: 0 }; if (a.isDaytime) { o.hi = a.temperature; o.k = kind(a.shortForecast) } else { o.lo = a.temperature; o.k ||= kind(a.shortForecast) } o.pop = Math.max(o.pop, pop(a)) });
+    const days = {}; dj.properties.periods.forEach(a => { const key = fmt(a.startTime, { day: 'numeric', month: 'numeric' }), o = days[key] ||= { d: a.startTime, pop: 0 }; if (a.isDaytime) { o.hi = C(a.temperature); o.k = kind(a.shortForecast) } else { o.lo = C(a.temperature); o.k ||= kind(a.shortForecast) } o.pop = Math.max(o.pop, pop(a)) });
     const D = Object.values(days).slice(0, 7); D[0].hi ??= Math.max(...v.slice(0, 8));
     $('.wd').innerHTML = D.map((o, i) => `<li><em>${i ? i === 1 ? 'Завтра' : fmt(o.d, { weekday: 'short', day: 'numeric' }) : 'Сегодня'}</em><i class="wi" title="${word[o.k]}">${icon(o.k, true)}</i><b>${o.hi}°</b><s>${o.lo != null ? o.lo + '°' : ''}</s><u>${o.pop >= 15 ? 'дождь ' + o.pop + '%' : ''}</u></li>`).join('');
-    const c = document.querySelector('.bar .wx'); c.querySelector('.wi').innerHTML = icon(k, n.isDaytime); c.querySelector('b').textContent = n.temperature + '°'; c.querySelector('span').textContent = word[k].toLowerCase();
+    const c = document.querySelector('.bar .wx'); c.querySelector('.wi').innerHTML = icon(k, n.isDaytime); c.querySelector('b').textContent = C(n.temperature) + '°'; c.querySelector('span').textContent = word[k].toLowerCase();
   } catch (e) { root.dataset.off = e }
 })();
 }
