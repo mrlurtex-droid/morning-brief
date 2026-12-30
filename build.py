@@ -222,23 +222,34 @@ if topic:
     wide = [x for x in topic if x["img"] and ar(x["img"][0]) > .9][:1]; rest = [x for x in topic if x not in wide]
     S.append(sec("topic", "По теме: " + nb(esc(re.split("[:—]", lead["h"])[0].strip())), '<div class="tp%s">%s<div class="kbl">%s</div></div>' % (
         "" if wide else " all", "".join(card(x) for x in wide), "".join(card(x, pic=False) for x in rest))))
+if not vids: S.append(sec("video", "Видео", nap(), "dark"))
 if vids: S.append(sec("video", "Видео", '<div class="reel">%s</div>' % "".join('<div style="--g:%.4f">%s</div>' % (491 / x["video"][0]["h"], card(x)) for x in vids), "dark", "%d" % sum(len(x["video"]) for x in vids)))
-if pics: S.append(sec("photo", "Фото дня", rows(pics)))
-if kb:
-    big = [x for x in kb if x["img"]]; sm = [x for x in kb if not x["img"]]
-    S.append(sec("kb", "Карельский бальзам", (rows(big, False) if big else "") + '<div class="kbl">%s</div>' % "".join(card(x, src=False) for x in sm), "", "канал в Telegram"))
+S.append(sec("photo", "Фото дня", rows(pics) if pics else nap()))
+NAPSVG = rd("static/nap-cat.svg") if os.path.isfile(os.path.join(HERE, "static/nap-cat.svg")) else ""
+def nap(what="Публикаций сегодня нет"):  # канал без новых постов: спящий котик вместо пропуска
+    return '<div class="nap">%s<p>%s</p></div>' % (NAPSVG, what)
+def mix(big, sm, src=False):  # фото рядами; одно фото не стоит одно: текстовые карточки рядом с ним
+    if len(big) == 1 and sm:
+        return '<div class="solo"><div>%s</div><div class="kbl">%s</div></div>' % (card(big[0], src=src), "".join(card(x, src=src) for x in sm))
+    return (rows(big, src) if big else "") + ('<div class="kbl">%s</div>' % "".join(card(x, src=src) for x in sm) if sm else "")
+big = [x for x in kb if x["img"]]; sm = [x for x in kb if not x["img"]]
+S.append(sec("kb", "Карельский бальзам", mix(big, sm) if kb else nap(), "", "канал в Telegram"))
 if sht:
     p = [x for x in sht if x["img"] or isyt(x)]; t = [x for x in sht if x not in p]
     S.append(sec("column", "Колонка Александра Штефанова", (rows(p, False) if p else "") + ('<div class="%s thin">%s</div>' % (cols(len(t)), "".join(card(x, src=False) for x in t)) if t else ""), "tint", "историк, блогер"))
+else: S.append(sec("column", "Колонка Александра Штефанова", nap(), "tint", "историк, блогер"))
 if left:
     li = "".join('<li data-s="%s" id="%s"><time>%s</time><div><h3>%s</h3>%s%s</div></li>' % (x["ch"], aid(x), x["when"], nb(esc(x["h"])), "".join("<p>%s</p>" % nb(esc(p)) for p in x["b"]), meta(x)) for x in left)
     S.append(sec("feed", "Лента", '<ol class="feed">%s</ol>' % li))
-if games or E.get("poe"):
+if True:  # «Игры» всегда: пустой канал показывает котика
     def poe(g):
         pic = lambda x: '<a class="pw" href="%s" target="_blank" rel="noopener">%s</a>' % (x["u"], img(x["img"], x["h"])) if x["img"] and have(x["img"]) else ""
         return '<div class="pc"><h4>%s<small>%s</small></h4>%s</div>' % (g["name"], g["tag"], "".join('<article class="pn">%s<time>%s</time><h3><a href="%s" target="_blank" rel="noopener">%s</a></h3><p>%s</p></article>' % (pic(x), x["d"], x["u"], nb(esc(x["h"])), nb(esc(x["b"]))) for x in g["items"]))
     pm = [x for x in games if x["video"] or x["img"]]; pt = [x for x in games if x not in pm]
-    S.append(sec("games", "Игры", ('<div class="poe">%s</div>' % "".join(poe(g) for g in E["poe"]) if E.get("poe") else "") + '<h3 class="sub">VG/Двач<small>канал в Telegram</small></h3>' + rows(pm, False) + '<div class="kbl">%s</div>' % "".join(card(x, src=False) for x in pt), "", "Path of Exile и всё остальное"))
+    poeh = '<div class="poe">%s</div>' % "".join(poe(g) for g in E["poe"]) if E.get("poe") else '<h3 class="sub">Path of Exile<small>новости игры</small></h3>' + nap("Новостей по Path of Exile сегодня нет")
+    S.append(sec("games", "Игры", poeh + '<h3 class="sub">VG/Двач<small>канал в Telegram</small></h3>' + (mix(pm, pt) if games else nap()), "", "Path of Exile и всё остальное"))
+if not E.get("trash"):
+    S.append('<section id="trash"><div class="w"><header><h2>Треш-угол</h2><p>УНИАН и Труха как есть. Ничего не проверяли, верить необязательно.</p></header>%s</div></section>' % nap())
 if E.get("trash"):
     T = E["trash"]; tu = lambda i: "https://t.me/" + i
     def un(x):

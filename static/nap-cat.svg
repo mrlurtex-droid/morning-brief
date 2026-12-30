@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" role="img" aria-label="Спящий котик">
+<ellipse cx="160" cy="168" rx="138" ry="22" fill="#d9c7ef"/>
+<ellipse cx="160" cy="160" rx="124" ry="18" fill="#efe4fb"/>
+<path d="M58 150c-6-40 30-74 92-76 58-2 100 26 104 62 2 14-6 22-20 22H82c-14 0-23-1-24-8z" fill="#f2a65a"/>
+<path d="M120 86c18-6 40-8 60-4" stroke="#d9823a" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M150 80c6 10 6 22 0 32M178 84c5 9 6 19 2 28M206 94c4 8 4 16 1 24" stroke="#d9823a" stroke-width="7" fill="none" stroke-linecap="round"/>
+<path d="M250 150c26 4 40-8 34-24-4-10-16-12-22-4" stroke="#f2a65a" stroke-width="16" fill="none" stroke-linecap="round"/>
+<path d="M250 150c26 4 40-8 34-24" stroke="#d9823a" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="7 9"/>
+<circle cx="96" cy="128" r="40" fill="#f2a65a"/>
+<path d="M62 106l-4-34 28 18zM118 92l20-26 6 34z" fill="#f2a65a"/>
+<path d="M66 100l-2-20 14 10zM122 92l12-16 4 20z" fill="#f7c9d4"/>
+<path d="M74 126q8 7 16 0M104 126q8 7 16 0" stroke="#5b3a29" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<path d="M94 138l3 3 3-3" stroke="#5b3a29" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="72" cy="140" rx="8" ry="4.5" fill="#f7a8b8" opacity=".8"/><ellipse cx="122" cy="140" rx="8" ry="4.5" fill="#f7a8b8" opacity=".8"/>
+<path d="M66 146l-20 4M66 152l-18 8M128 146l20 4M128 152l18 8" stroke="#5b3a29" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+<ellipse cx="128" cy="164" rx="22" ry="10" fill="#f6b877"/><ellipse cx="176" cy="164" rx="22" ry="10" fill="#f6b877"/>
+<g fill="#8f7bb5" font-family="Georgia,serif" font-weight="700"><text x="150" y="62" font-size="20">z</text><text x="170" y="42" font-size="27">z</text><text x="196" y="22" font-size="34">Z</text></g>
+</svg>
