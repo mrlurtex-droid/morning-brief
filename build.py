@@ -44,6 +44,7 @@ if os.path.isfile(cur):
         a = old.replace('href="site.css', 'href="../../site.css').replace('src="site.js', 'src="../../site.js').replace('href="fonts/', 'href="../../fonts/')
         a = re.sub(r'<script src="weather\.js[^"]*"></script>\n?', "", a)          # погода того дня, без живой подмены
         a = a.replace('<h1 class="logo"><a href="#top">', '<h1 class="logo"><a href="../../" title="Свежий выпуск">').replace('href="archive/', 'href="../')
+        a = re.sub(r'(<body[^>]*>)', r'\1<a class="home" href="../../" title="Свежий выпуск">← На главную</a>', a, count=1)  # кнопка назад на главную
         open(os.path.join(AD, "index.html"), "w", encoding="utf-8").write(a)
         lead_ = one(r'(<article class="lead".*?</article>)', old)
         ARC.append(dict(d=oiso, title=oday, h=text(one(r"<h2>(.*?)</h2>", lead_)), img=one(r'src="img/([^"]+)"', lead_),
