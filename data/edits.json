@@ -596,28 +596,7 @@
    ]
   }
  ],
- "poe": [
-  {
-   "name": "Path of Exile 2",
-   "tag": "новости",
-   "items": [
-    {
-     "u": "https://gamesradar.com/games/action-rpg/path-of-exile-2-devs-fix-1-0-mission-that-was-just-too-hard-adjust-2-classes-restore-deactivated-uniques-and-more-in-massive-post-launch-update",
-     "d": "16 дек",
-     "h": "Большой патч после 1.0: эндгейм проще, Shadow и Duelist переделаны",
-     "b": "Юниты в лиге Conquerors of Wraeclast вдвое дешевле, вернули пять отключённых уников, добавили десять эндгейм-карт и три убежища.",
-     "img": ""
-    },
-    {
-     "u": "https://www.noobfeed.com/news/path-of-exile-2-classes-4-month-pace",
-     "d": "17 дек",
-     "h": "958 тысяч игроков на старте и планы на 2027",
-     "b": "Рекорд в Steam 682 тысячи. Новые лиги примерно раз в четыре месяца, Templar и Marauder выйдут в следующем году.",
-     "img": ""
-    }
-   ]
-  }
- ],
+ "poe": [],
  "trash": {
   "unian": [],
   "more": [
