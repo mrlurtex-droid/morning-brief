@@ -67,7 +67,7 @@ for a in re.findall(r'<article class="tg.*?</article>', page, re.S):
         v=re.sub(r"[^\d.KMК]", "", f[0]) if len(f) > 1 else "", img=re.findall(r'src="img/([^"]+)"', a),
         r=[text(x) for x in re.findall(r"<span>(.*?)</span>", one(r'<div class="rx">(.*?)</div>', a))], top="top" in cls, vid="vid" in cls))
 for x in E.get("add", []):
-    if x["id"] not in seen: items.append(dict(url="https://t.me/" + x["id"], img=x.get("img", []), r=x.get("r", []), top=False, vid=False, **{k: x[k] for k in ("id", "t", "v", "h", "b")}))
+    if x["id"] not in seen: items.append(dict(url="https://t.me/" + re.sub(r"v$", "", x["id"]), img=x.get("img", []), r=x.get("r", []), top=False, vid=False, **{k: x[k] for k in ("id", "t", "v", "h", "b")}))
 used_sets = set(); out = []
 for it in items:
     i = it["id"]
